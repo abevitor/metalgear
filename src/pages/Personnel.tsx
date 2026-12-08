@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { Pencil, Plus, Save, Trash2, X } from 'lucide-react'
+import { FilterX, Pencil, Plus, Save, Search, Trash2, X } from 'lucide-react'
 
 import { PersonnelCard } from '../components/PersonnelCard/PersonnelCard'
 import type { Character } from '../data/personnel'
@@ -50,6 +50,11 @@ export function Personnel() {
   const [personnelList, setPersonnelList] = useState<Character[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [apiError, setApiError] = useState<string | null>(null)
+
+  // Filtros da lista de agentes.
+  const [searchTerm, setSearchTerm] = useState('')
+  const [affiliationFilter, setAffiliationFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
 
   const [selectedCharacter, setSelectedCharacter] =
     useState<Character | null>(null)
@@ -299,6 +304,66 @@ export function Personnel() {
     }
   }
 
+  // Remove diferenças entre maiúsculas/minúsculas e acentos na busca.
+  function normalizeSearchText(value: string) {
+    return value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase()
+      .trim()
+  }
+
+  const affiliations = Array.from(
+    new Set(
+      personnelList
+        .map((character) => character.affiliation?.trim())
+        .filter((value): value is string => Boolean(value)),
+    ),
+  ).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+
+  const statuses = Array.from(
+    new Set(
+      personnelList
+        .map((character) => character.status?.trim())
+        .filter((value): value is string => Boolean(value)),
+    ),
+  ).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+
+  const normalizedSearch = normalizeSearchText(searchTerm)
+
+  const filteredPersonnel = personnelList.filter((character) => {
+    const matchesSearch =
+      !normalizedSearch ||
+      [
+        character.id,
+        character.name,
+        character.codename,
+        character.affiliation,
+        character.status,
+        character.specialty,
+      ].some((value) =>
+        normalizeSearchText(value ?? '').includes(normalizedSearch),
+      )
+
+    const matchesAffiliation =
+      !affiliationFilter || character.affiliation === affiliationFilter
+
+    const matchesStatus =
+      !statusFilter || character.status === statusFilter
+
+    return matchesSearch && matchesAffiliation && matchesStatus
+  })
+
+  const hasActiveFilters = Boolean(
+    searchTerm || affiliationFilter || statusFilter,
+  )
+
+  function clearFilters() {
+    setSearchTerm('')
+    setAffiliationFilter('')
+    setStatusFilter('')
+  }
+
   return (
     <div className="personnel-page">
       <section className="personnel-heading">
@@ -336,6 +401,73 @@ export function Personnel() {
         <span />
       </div>
 
+      <section className="personnel-filters" aria-label="Personnel filters">
+        <label className="personnel-search">
+          <Search size={17} aria-hidden="true" />
+
+          <input
+            type="search"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder="SEARCH NAME, CODENAME, RECORD..."
+            aria-label="Search personnel"
+          />
+        </label>
+
+        <label className="personnel-filter-select">
+          <span>AFFILIATION</span>
+
+          <select
+            value={affiliationFilter}
+            onChange={(event) => setAffiliationFilter(event.target.value)}
+            aria-label="Filter by affiliation"
+          >
+            <option value="">ALL AFFILIATIONS</option>
+
+            {affiliations.map((affiliation) => (
+              <option key={affiliation} value={affiliation}>
+                {affiliation}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="personnel-filter-select">
+          <span>STATUS</span>
+
+          <select
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Filter by status"
+          >
+            <option value="">ALL STATUSES</option>
+
+            {statuses.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <button
+          className="personnel-clear-filters"
+          type="button"
+          onClick={clearFilters}
+          disabled={!hasActiveFilters}
+          aria-label="Clear all filters"
+          title="Clear all filters"
+        >
+          <FilterX size={17} />
+          CLEAR
+        </button>
+      </section>
+
+      <div className="personnel-results-count" aria-live="polite">
+        SHOWING {filteredPersonnel.length.toString().padStart(2, '0')} OF{' '}
+        {personnelList.length.toString().padStart(2, '0')} RECORDS
+      </div>
+
       {apiError && (
         <p className="personnel-api-message" role="alert">
           ERROR: {apiError}
@@ -357,7 +489,16 @@ export function Personnel() {
 
         {!isLoading &&
           !apiError &&
-          personnelList.map((character) => (
+          personnelList.length > 0 &&
+          filteredPersonnel.length === 0 && (
+            <p className="personnel-api-message">
+              NO RECORDS MATCH THE CURRENT FILTERS.
+            </p>
+          )}
+
+        {!isLoading &&
+          !apiError &&
+          filteredPersonnel.map((character) => (
             <PersonnelCard
               key={character.databaseId ?? character.id}
               character={character}
@@ -416,6 +557,7 @@ export function Personnel() {
                 <div className="personnel-data-grid">
                   <div>
                     <span>AFFILIATION</span>
+
                     <strong>
                       {selectedCharacter.affiliation || 'UNKNOWN'}
                     </strong>
@@ -423,6 +565,7 @@ export function Personnel() {
 
                   <div>
                     <span>STATUS</span>
+
                     <strong>
                       {selectedCharacter.status || 'UNKNOWN'}
                     </strong>
@@ -430,6 +573,7 @@ export function Personnel() {
 
                   <div>
                     <span>SPECIALTY</span>
+
                     <strong>
                       {selectedCharacter.specialty || 'UNASSIGNED'}
                     </strong>
@@ -443,6 +587,7 @@ export function Personnel() {
 
                 <div className="personnel-history">
                   <span>HISTORY / BIOGRAPHICAL DATA</span>
+
                   <p>
                     {selectedCharacter.history || 'NO HISTORY AVAILABLE.'}
                   </p>
@@ -467,6 +612,7 @@ export function Personnel() {
                     onClick={() => void handleDelete(selectedCharacter)}
                   >
                     <Trash2 size={15} />
+
                     {deletingId === selectedCharacter.databaseId
                       ? 'DELETING...'
                       : 'DELETE RECORD'}
@@ -694,6 +840,7 @@ export function Personnel() {
                   disabled={isSaving}
                 >
                   <Save size={15} />
+
                   {isSaving
                     ? 'SAVING...'
                     : editingCharacter

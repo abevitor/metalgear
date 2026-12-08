@@ -3,7 +3,7 @@ import { Search, X } from 'lucide-react'
 
 import {
     intelligenceRecords,
-    type intelligenceRecord,
+    type IntelligenceRecord,
 } from '../data/intelligence'
 
 import { IntelligenceCard } from '../components/IntelligenceCard/IntelligenceCard'
@@ -25,7 +25,7 @@ export function Intelligence() {
         useState('')
 
     const [selectedRecord, setSelectedRecord] =
-        useState<intelligenceRecord | null>(null)
+        useState<IntelligenceRecord | null>(null)
 
     const filteredRecords = useMemo(() => {
         return intelligenceRecords.filter((record) => {

@@ -3,8 +3,6 @@ package com.foxhound.command_center.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-
-
 public record PersonnelRequest(
 
         @NotBlank(message = "O código é obrigatório.")
